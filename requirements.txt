@@ -1,0 +1,10 @@
+# Midnight Editor (notepad.py)
+# Install: pip install -r requirements.txt
+
+PySide6>=6.5.0
+
+# Build exe: pip install pyinstaller then run build_exe.bat
+
+# Optional: for Format > Tidy / Format selection
+# Python formatting: pip install black  (or autopep8)
+# JS/TS formatting: pip install jsbeautifier  (or use npx js-beautify)

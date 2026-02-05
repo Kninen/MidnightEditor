@@ -1,0 +1,89 @@
+; Associate text/code file types with MidnightEditor.exe
+; 1. Edit this file: replace C:\\path\\to\\MidnightEditor.exe with your actual exe path (use double backslash).
+;    Example: "C:\\pythondev\\darknotepad\\dist\\MidnightEditor.exe"
+; 2. Save and double-click this .reg file to merge into the registry.
+; 3. Or use Windows: Right-click a file -> Open with -> Choose another app -> Browse to MidnightEditor.exe -> Always use this app
+
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\Classes\MidnightEditorFile]
+@="Midnight Editor Document"
+
+[HKEY_CURRENT_USER\Software\Classes\MidnightEditorFile\shell\open\command]
+@="\"C:\\path\\to\\MidnightEditor.exe\" \"%1\""
+
+; Set MidnightEditor as default for these extensions (edit path above first):
+[HKEY_CURRENT_USER\Software\Classes\.txt]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.py]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.html]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.htm]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.css]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.js]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.json]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.md]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.xml]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.yml]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.yaml]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.ini]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.cfg]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.conf]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.sql]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.sh]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.c]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.h]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.cpp]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.hpp]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.php]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.ts]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.tsx]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.log]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.rc]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.cmake]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.xhtml]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.bat]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.spec]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.reg]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.ps1]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.psm1]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.psd1]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.ps1xml]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.pssc]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.psrc]
+@="MidnightEditorFile"
+[HKEY_CURRENT_USER\Software\Classes\.cdxml]
+@="MidnightEditorFile"

@@ -1,0 +1,1 @@
+{"name":"sample","version":"1.0","description":"Untidy JSON - one long line","keywords":["json","test"],"config":{"port":3000,"debug":true,"host":"localhost"},"items":[{"id":1,"label":"First"},{"id":2,"label":"Second"}],"active":true,"count":42}

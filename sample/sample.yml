@@ -1,0 +1,21 @@
+# Sample YAML for syntax highlight testing
+
+name: sample
+version: "1.0"
+description: Sample config for syntax highlight
+
+server:
+  port: 3000
+  host: localhost
+  debug: true
+
+database:
+  url: postgresql://localhost:5432/mydb
+  pool_size: 10
+
+features:
+  - auth
+  - api
+  - logging
+
+env: production

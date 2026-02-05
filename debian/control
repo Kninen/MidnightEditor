@@ -1,0 +1,18 @@
+Source: midnight-editor
+Section: editors
+Priority: optional
+Maintainer: Kaninen <kaninen@localhost>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/kaninen/midnight-editor
+Rules-Requires-Root: no
+
+Package: midnight-editor
+Architecture: all
+Depends: python3, python3-pyside6 (>= 6.2), ${misc:Depends}
+Description: Midnight Editor - lightweight code and text editor
+ A dark-theme Notepad-style editor built with Python and PySide6/Qt.
+ Features syntax highlighting, folder sidebar, code minimap, and
+ formatting for HTML, JSON, Python, JavaScript, and CSS.
+ .
+ Creator: Kaninen

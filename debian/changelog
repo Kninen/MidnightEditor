@@ -1,0 +1,6 @@
+midnight-editor (1.0-1) unstable; urgency=medium
+
+  * Initial release.
+  * Midnight Editor: dark-theme code/text editor (PySide6).
+
+ -- Kaninen <kaninen@localhost>  Tue, 03 Feb 2025 12:00:00 +0000

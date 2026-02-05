@@ -1,0 +1,44 @@
+# Building the .deb package (Linux Mint / Ubuntu / Debian)
+
+## Prerequisites
+
+On Linux Mint (or Ubuntu/Debian), install the build tools and PySide6 (to test):
+
+  sudo apt update
+  sudo apt install dpkg-dev debhelper
+  sudo apt install python3-pyside6
+
+## Build the package
+
+From the project root (the directory containing notepad.py and debian/):
+
+  chmod +x build_deb.sh
+  ./build_deb.sh
+
+Or manually:
+
+  dpkg-buildpackage -us -uc -b
+
+The .deb file will be created in the parent directory, e.g.:
+
+  ../midnight-editor_1.0-1_all.deb
+
+## Install
+
+  sudo dpkg -i ../midnight-editor_1.0-1_all.deb
+
+If you get dependency errors:
+
+  sudo apt install -f
+
+Then run **Midnight Editor** from the menu (Accessories/Development) or from a terminal:
+
+  midnight-editor
+
+## Uninstall
+
+  sudo apt remove midnight-editor
+
+## Updating the package version
+
+Edit debian/changelog: change the version (e.g. 1.0-1 to 1.1-1) and add a new entry. Then rebuild.

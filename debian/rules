@@ -1,0 +1,19 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_install:
+	# Install application files to /usr/share/midnight-editor
+	install -d $(DESTDIR)/usr/share/midnight-editor
+	install -m 644 $(CURDIR)/notepad.py $(DESTDIR)/usr/share/midnight-editor/
+	install -m 644 $(CURDIR)/icon.png $(DESTDIR)/usr/share/midnight-editor/
+	install -m 644 $(CURDIR)/icon512.png $(DESTDIR)/usr/share/midnight-editor/
+	# Launcher in PATH
+	install -d $(DESTDIR)/usr/bin
+	install -m 755 $(CURDIR)/debian/midnight-editor.launcher $(DESTDIR)/usr/bin/midnight-editor
+	# Desktop menu entry
+	install -d $(DESTDIR)/usr/share/applications
+	install -m 644 $(CURDIR)/debian/midnight-editor.desktop $(DESTDIR)/usr/share/applications/
+	# Icon for menu (48x48)
+	install -d $(DESTDIR)/usr/share/icons/hicolor/48x48/apps
+	install -m 644 $(CURDIR)/icon.png $(DESTDIR)/usr/share/icons/hicolor/48x48/apps/midnight-editor.png

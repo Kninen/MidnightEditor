@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Midnight Editor
+Comment=Lightweight code and text editor with dark theme
+Exec=midnight-editor %F
+Icon=midnight-editor
+Terminal=false
+Type=Application
+Categories=Utility;TextEditor;Development;
+MimeType=text/plain;text/x-python;text/html;application/json;application/javascript;text/css;text/xml;
+StartupNotify=true

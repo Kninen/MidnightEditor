@@ -1,0 +1,15 @@
+# Sample YAML (.yaml) for syntax highlight testing
+
+app:
+  name: myapp
+  version: 2.0
+
+steps:
+  - name: build
+    run: npm run build
+  - name: test
+    run: npm test
+
+tags:
+  - docker
+  - kubernetes
