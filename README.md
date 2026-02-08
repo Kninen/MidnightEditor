@@ -111,12 +111,12 @@ python notepad.py
 ### Windows executable
 
 ```powershell
-# From Command Prompt: build_exe.bat
+# From Command Prompt: build_exe.cmd
 # From PowerShell you must use the current-directory prefix:
-.\build_exe.bat
+.\build_exe.cmd
 ```
 
-The executable is created in `dist\MidnightEditor.exe`. If the build fails with **PermissionError** (e.g. writing `struct.pyc`), close any running MidnightEditor.exe, delete the `build` folder, then run `.\build_exe.bat` again.
+The executable is created in `dist\MidnightEditor.exe`. If the build fails with **PermissionError** (e.g. writing `struct.pyc`), close any running MidnightEditor.exe, delete the `build` folder, then run `.\build_exe.cmd` again.
 
 **Opening files by double-click (Windows):** Run MidnightEditor.exe, then use **File → Register for file types**. The app registers itself with Windows (no .reg file). Then go to **Settings → Apps → Default apps → Choose default apps by file type**, pick .txt (or another type), and select **Midnight Editor**. If registration fails or the app does not appear in the list, try **right‑click MidnightEditor.exe → Run as administrator**, then run **File → Register for file types** again. On Windows 11, custom/portable exes are not trusted by default; code‑signing the exe (e.g. with SignTool) reduces SmartScreen warnings and can help associations stick.
 
@@ -140,7 +140,7 @@ Run from menu (e.g. Accessories/Development) or: `midnight-editor`
 | `notepad.py` | Main application |
 | `requirements.txt` | Python dependencies (PySide6; optional formatters) |
 | `MidnightEditor.spec` | PyInstaller spec for Windows build |
-| `build_exe.bat` | Build Windows exe |
+| `build_exe.cmd` | Build Windows exe |
 | `build_deb.sh` | Build .deb package |
 | `debian/` | Debian packaging (changelog, control, desktop, etc.) |
 | `icon.png` / `icon512.png` | Application icons |
