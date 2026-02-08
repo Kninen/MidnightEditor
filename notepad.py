@@ -22,9 +22,12 @@ from pathlib import Path
 import subprocess
 from typing import Callable, Optional
 
+if os.name == "nt":
+    import winreg
+
 
 try:
-    from PySide6.QtCore import Qt, QEvent, QDir, QRect, QSize, QRegularExpression, QTimer
+    from PySide6.QtCore import Qt, QEvent, QEventLoop, QDir, QRect, QSize, QRegularExpression, QTimer
     from PySide6.QtGui import (
         QAction,
         QActionGroup,
@@ -45,6 +48,7 @@ try:
         QTextFormat,
         QTextOption,
     )
+    from PySide6.QtNetwork import QLocalServer, QLocalSocket
     from PySide6.QtPrintSupport import QPrintDialog, QPrinter
     from PySide6.QtWidgets import (
         QApplication,
@@ -54,6 +58,7 @@ try:
         QFileDialog,
         QFileSystemModel,
         QFormLayout,
+        QGridLayout,
         QHBoxLayout,
         QLabel,
         QLineEdit,
@@ -62,6 +67,7 @@ try:
         QMessageBox,
         QInputDialog,
         QPushButton,
+        QScrollArea,
         QStatusBar,
         QSplitter,
         QTabBar,
@@ -89,6 +95,8 @@ FOLDER_SIDEBAR_WIDTH = 250
 OPENABLE_EXTENSIONS = frozenset(
     ".txt .log .md .ini .json .html .htm .xhtml .css .js .ts .tsx .php .xml .yml .yaml .sql .sh .c .h .cpp .hpp .py .rc .cmake .cfg .conf .bat .spec .reg .ps1 .psm1 .psd1 .ps1xml .pssc .psrc .cdxml".split()
 )
+# Extensions we offer for file association (excludes .bat to avoid breaking Windows 11 / cmd)
+ASSOCIATION_EXTENSIONS = frozenset(OPENABLE_EXTENSIONS - {".bat"})
 
 
 class Theme:
@@ -150,6 +158,196 @@ def _start_dir() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent
+
+
+def _winreg_exe_path() -> str | None:
+    """Return exe path when running as frozen exe on Windows, else None."""
+    if os.name != "nt":
+        return None
+    exe_path = sys.executable if getattr(sys, "frozen", False) else None
+    if not exe_path or not Path(exe_path).exists():
+        return None
+    return str(Path(exe_path).resolve())
+
+
+def _ensure_progid_and_app_win() -> bool:
+    """Create ProgId and Applications keys if missing. Returns True on success."""
+    if os.name != "nt":
+        return False
+    try:
+        winreg  # noqa: B018
+    except NameError:
+        return False
+    exe_path = _winreg_exe_path()
+    if not exe_path:
+        return False
+    exe_name = Path(exe_path).name
+    cmd = f'"{exe_path}" "%1"'
+    H = winreg.HKEY_CURRENT_USER
+    base = "Software\\Classes"
+
+    def set_key(subkey: str, value_name: str, value: str) -> None:
+        key = winreg.CreateKeyEx(H, f"{base}\\{subkey}", 0, winreg.KEY_SET_VALUE)
+        try:
+            winreg.SetValueEx(key, value_name, 0, winreg.REG_SZ, value)
+        finally:
+            winreg.CloseKey(key)
+
+    set_key("MidnightEditorFile", "", "Midnight Editor Document")
+    # Use the same icon as normal .txt files (Windows text document icon)
+    set_key("MidnightEditorFile\\DefaultIcon", "", "%SystemRoot%\\System32\\imageres.dll,-102")
+    app_key = winreg.CreateKeyEx(H, f"{base}\\MidnightEditorFile\\Application", 0, winreg.KEY_SET_VALUE)
+    try:
+        winreg.SetValueEx(app_key, "", 0, winreg.REG_SZ, "Midnight Editor")
+        winreg.SetValueEx(app_key, "FriendlyAppName", 0, winreg.REG_SZ, "Midnight Editor")
+    finally:
+        winreg.CloseKey(app_key)
+    set_key("MidnightEditorFile\\shell\\open\\command", "", cmd)
+    set_key(f"Applications\\{exe_name}", "", "Midnight Editor")
+    set_key(f"Applications\\{exe_name}\\shell\\open\\command", "", cmd)
+    return True
+
+
+def _set_extension_association_win(ext: str, associate: bool) -> bool:
+    """Set or remove file association for one extension (e.g. '.txt'). Returns True on success."""
+    if os.name != "nt":
+        return False
+    try:
+        winreg  # noqa: B018
+    except NameError:
+        return False
+    ext_key = ext if ext.startswith(".") else f".{ext}"
+    H = winreg.HKEY_CURRENT_USER
+    base = "Software\\Classes"
+    full_ext = f"{base}\\{ext_key}"
+    full_ow = f"{base}\\{ext_key}\\OpenWithProgids"
+    if associate:
+        if not _ensure_progid_and_app_win():
+            return False
+        key = winreg.CreateKeyEx(H, full_ext, 0, winreg.KEY_SET_VALUE)
+        try:
+            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "MidnightEditorFile")
+        finally:
+            winreg.CloseKey(key)
+        ow_key = winreg.CreateKeyEx(H, full_ow, 0, winreg.KEY_SET_VALUE)
+        try:
+            winreg.SetValueEx(ow_key, "MidnightEditorFile", 0, winreg.REG_NONE, b"")
+        finally:
+            winreg.CloseKey(ow_key)
+        return True
+    else:
+        try:
+            key = winreg.OpenKey(H, full_ext, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE)
+            try:
+                val, _ = winreg.QueryValueEx(key, "")
+                if val == "MidnightEditorFile":
+                    winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "")
+            finally:
+                winreg.CloseKey(key)
+        except OSError:
+            pass
+        try:
+            ow_key = winreg.OpenKey(H, full_ow, 0, winreg.KEY_SET_VALUE)
+            try:
+                winreg.DeleteValue(ow_key, "MidnightEditorFile")
+            except OSError:
+                pass
+            finally:
+                winreg.CloseKey(ow_key)
+        except OSError:
+            pass
+        return True
+
+
+def _get_associated_extensions_win() -> set[str]:
+    """Return set of extensions (e.g. '.txt') currently associated with Midnight Editor."""
+    out: set[str] = set()
+    if os.name != "nt":
+        return out
+    try:
+        winreg  # noqa: B018
+    except NameError:
+        return out
+    H = winreg.HKEY_CURRENT_USER
+    base = "Software\\Classes"
+    for ext in ASSOCIATION_EXTENSIONS:
+        ext_key = ext if ext.startswith(".") else f".{ext}"
+        try:
+            key = winreg.OpenKey(H, f"{base}\\{ext_key}", 0, winreg.KEY_READ)
+            try:
+                val, _ = winreg.QueryValueEx(key, "")
+                if val == "MidnightEditorFile":
+                    out.add(ext_key)
+            finally:
+                winreg.CloseKey(key)
+        except OSError:
+            pass
+    return out
+
+
+def _unregister_all_file_associations_win() -> tuple[bool, str]:
+    """Remove all file associations for Midnight Editor. Returns (success, message)."""
+    if os.name != "nt":
+        return False, "Only available on Windows."
+    try:
+        winreg  # noqa: B018
+    except NameError:
+        return False, "winreg not available."
+    H = winreg.HKEY_CURRENT_USER
+    base = "Software\\Classes"
+    exe_path = _winreg_exe_path()
+    exe_name = Path(exe_path).name if exe_path else "MidnightEditor.exe"
+    for ext in ASSOCIATION_EXTENSIONS:
+        ext_key = ext if ext.startswith(".") else f".{ext}"
+        _set_extension_association_win(ext_key, False)
+    try:
+        for sub in (f"{base}\\MidnightEditorFile\\Application",
+                    f"{base}\\MidnightEditorFile\\DefaultIcon",
+                    f"{base}\\MidnightEditorFile\\shell\\open\\command",
+                    f"{base}\\MidnightEditorFile\\shell\\open",
+                    f"{base}\\MidnightEditorFile\\shell",
+                    f"{base}\\MidnightEditorFile"):
+            try:
+                winreg.DeleteKey(H, sub)
+            except OSError:
+                pass
+        for sub in (f"{base}\\Applications\\{exe_name}\\shell\\open\\command",
+                    f"{base}\\Applications\\{exe_name}\\shell\\open",
+                    f"{base}\\Applications\\{exe_name}\\shell",
+                    f"{base}\\Applications\\{exe_name}"):
+            try:
+                winreg.DeleteKey(H, sub)
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return True, "All file associations for Midnight Editor have been removed."
+
+
+def _register_file_associations_win(extensions: list[str] | None = None) -> tuple[bool, str]:
+    """
+    Register Midnight Editor with Windows for given extensions (e.g. ['.txt', '.py']).
+    If extensions is None, register all ASSOCIATION_EXTENSIONS (excludes .bat).
+    Returns (success, message). Only runs on Windows; when frozen (exe) uses sys.executable.
+    """
+    if os.name != "nt":
+        return False, "Only available on Windows."
+    try:
+        winreg  # noqa: B018
+    except NameError:
+        return False, "winreg not available."
+    if not _winreg_exe_path():
+        return False, "Run the built MidnightEditor.exe, then use File → Register for file types. If registration fails when run from the exe, try right‑click MidnightEditor.exe → Run as administrator, then register again."
+    exts = sorted(ASSOCIATION_EXTENSIONS) if extensions is None else [e if e.startswith(".") else f".{e}" for e in extensions]
+    if not _ensure_progid_and_app_win():
+        return False, "Could not create registry entries. Try running as administrator."
+    for ext in exts:
+        _set_extension_association_win(ext, True)
+    return True, (
+        "Registered. In Settings → Apps → Default apps → Choose default apps by file type, "
+        "pick a type and select Midnight Editor. "
+        "If Midnight Editor does not appear there, try running this app as administrator and registering again."
+    )
 
 
 @dataclass
@@ -2053,6 +2251,69 @@ class FindReplaceDialog(QDialog):
         QMessageBox.information(self, "Replace all", "Done.")
 
 
+class FileAssociationsDialog(QDialog):
+    """Dialog to enable/disable file type associations per extension. Changes apply when each checkbox is toggled."""
+    def __init__(self, parent: "MainWindow") -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Register for file types")
+        self.setModal(False)
+        self._checkboxes: dict[str, QCheckBox] = {}
+        self._updating = False  # block apply when we set state from code
+        exts = sorted(ASSOCIATION_EXTENSIONS, key=lambda x: (x.lower(), x))
+        grid = QGridLayout()
+        cols = 6
+        for i, ext in enumerate(exts):
+            chk = QCheckBox(ext if ext.startswith(".") else f".{ext}", self)
+            chk.stateChanged.connect(self._on_check_changed)
+            self._checkboxes[ext if ext.startswith(".") else f".{ext}"] = chk
+            row, col = i // cols, i % cols
+            grid.addWidget(chk, row, col)
+        inner = QWidget()
+        inner.setLayout(grid)
+        scroll = QScrollArea()
+        scroll.setWidget(inner)
+        scroll.setWidgetResizable(True)
+        scroll.setMinimumHeight(200)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        btn_unregister = QPushButton("Unregister all")
+        btn_unregister.clicked.connect(self._on_unregister_all)
+        btn_close = QPushButton("Close")
+        btn_close.clicked.connect(self.accept)
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
+        btn_row.addWidget(btn_unregister)
+        btn_row.addWidget(btn_close)
+        root = QVBoxLayout(self)
+        root.addWidget(QLabel("Check a file type to open it with Midnight Editor; uncheck to remove the association. Changes apply immediately."))
+        root.addWidget(scroll)
+        root.addLayout(btn_row)
+        self._refresh_states()
+
+    def _refresh_states(self) -> None:
+        """Load current association state from registry into checkboxes."""
+        self._updating = True
+        try:
+            associated = _get_associated_extensions_win()
+            for ext_key, chk in self._checkboxes.items():
+                chk.setChecked(ext_key in associated)
+        finally:
+            self._updating = False
+
+    def _on_check_changed(self, _state: int) -> None:
+        if self._updating:
+            return
+        for ext_key, chk in self._checkboxes.items():
+            if chk == self.sender():
+                _set_extension_association_win(ext_key, chk.isChecked())
+                break
+
+    def _on_unregister_all(self) -> None:
+        ok, msg = _unregister_all_file_associations_win()
+        QMessageBox.information(self, "File associations", msg)
+        self._refresh_states()
+
+
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
@@ -2534,6 +2795,11 @@ class MainWindow(QMainWindow):
         self.act_print.setShortcut(QKeySequence.Print)
         self.act_print.triggered.connect(self.file_print)
 
+        self.act_register_file_types = QAction("Register for file types…", self)
+        self.act_register_file_types.triggered.connect(self._on_register_file_types)
+        if os.name != "nt":
+            self.act_register_file_types.setEnabled(False)
+
         # Help
         self.act_about = QAction("About", self)
         self.act_about.triggered.connect(self.help_about)
@@ -2556,6 +2822,8 @@ class MainWindow(QMainWindow):
         self.menu_recent = m_file.addMenu("Recent files")
         m_file.addSeparator()
         m_file.addAction(self.act_print)
+        if os.name == "nt":
+            m_file.addAction(self.act_register_file_types)
         m_file.addSeparator()
         m_file.addAction(self.act_exit)
 
@@ -3751,6 +4019,21 @@ class MainWindow(QMainWindow):
 
     # ---- Help ----
 
+    def _on_register_file_types(self) -> None:
+        if os.name != "nt":
+            QMessageBox.warning(self, "File associations", "Only available on Windows.")
+            return
+        if not _winreg_exe_path():
+            QMessageBox.warning(
+                self,
+                "File associations",
+                "Run the built MidnightEditor.exe, then use File → Register for file types. "
+                "If registration fails, try right‑click MidnightEditor.exe → Run as administrator.",
+            )
+            return
+        dlg = FileAssociationsDialog(self)
+        dlg.show()
+
     def help_about(self) -> None:
         msg = QMessageBox(self)
         msg.setWindowTitle("About")
@@ -3822,6 +4105,65 @@ class MainWindow(QMainWindow):
         event.accept()
 
 
+SINGLE_INSTANCE_SERVER_NAME = "MidnightEditor_SingleInstance"
+
+
+def _try_send_to_existing_instance(file_paths: list[Path]) -> bool:
+    """If another instance is running, send it the paths and return True. Else return False."""
+    try:
+        socket = QLocalSocket()
+        socket.connectToServer(SINGLE_INSTANCE_SERVER_NAME)
+        if not socket.waitForConnected(500):
+            return False
+        # Send one path per line (UTF-8)
+        data = "\n".join(str(p.resolve()) for p in file_paths) + "\n"
+        socket.write(data.encode("utf-8"))
+        socket.flush()
+        socket.disconnectFromServer()
+        if socket.state() != QLocalSocket.LocalSocketState.UnconnectedState:
+            socket.waitForDisconnected(500)
+        return True
+    except Exception:
+        return False
+
+
+def _install_single_instance_server(app: QApplication, win: "MainWindow") -> None:
+    """Listen for other instances; when they send file paths, open them in win and raise."""
+    server = QLocalServer(win)
+    if not server.listen(SINGLE_INSTANCE_SERVER_NAME):
+        return
+    _server_data: dict[QLocalSocket, bytearray] = {}
+
+    def on_new_connection() -> None:
+        sock = server.nextPendingConnection()
+        if sock is None:
+            return
+        _server_data[sock] = bytearray()
+
+        def on_ready_read() -> None:
+            _server_data[sock].extend(sock.readAll().data())
+
+        def on_disconnected() -> None:
+            try:
+                raw = bytes(_server_data[sock]).decode("utf-8", errors="replace").strip()
+                for line in raw.splitlines():
+                    line = line.strip()
+                    if line:
+                        p = Path(line)
+                        if p.exists() and p.is_file():
+                            win.file_open_path(p)
+                win.raise_()
+                win.activateWindow()
+            finally:
+                _server_data.pop(sock, None)
+                sock.deleteLater()
+
+        sock.readyRead.connect(on_ready_read)
+        sock.disconnected.connect(on_disconnected)
+
+    server.newConnection.connect(on_new_connection)
+
+
 def main() -> int:
     # Suppress qt.qpa.fonts warnings when Font dialog enumerates system fonts (e.g. 8514oem on Windows).
     # Must be set before QApplication is created.
@@ -3835,15 +4177,22 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     apply_dark_mode(app)
+
+    # Collect file paths from command line (e.g. "Open with MidnightEditor.exe")
+    file_paths = [Path(arg) for arg in sys.argv[1:] if Path(arg).exists() and Path(arg).is_file()]
+
+    # If another instance is already running, send it our file paths (or just bring it to front)
+    if _try_send_to_existing_instance(file_paths):
+        return 0
+
     win = MainWindow()
     win.resize(900, 650)
     win.show()
 
-    # Open file(s) passed on command line (e.g. "Open with MidnightEditor.exe")
-    for arg in sys.argv[1:]:
-        p = Path(arg)
-        if p.exists() and p.is_file():
-            win.file_open_path(p)
+    _install_single_instance_server(app, win)
+
+    for p in file_paths:
+        win.file_open_path(p)
 
     return app.exec()
 

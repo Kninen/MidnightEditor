@@ -110,12 +110,15 @@ python notepad.py
 
 ### Windows executable
 
-```bash
-# Install deps and PyInstaller, then:
-build_exe.bat
+```powershell
+# From Command Prompt: build_exe.bat
+# From PowerShell you must use the current-directory prefix:
+.\build_exe.bat
 ```
 
-The executable is created in `dist\MidnightEditor.exe`. To open files by double-clicking, associate extensions with the exe (Right-click file → Open with → Choose another app → Browse to `MidnightEditor.exe` → Always use this app), or edit and run `Associate_with_MidnightEditor.reg` (set the exe path inside the .reg file first).
+The executable is created in `dist\MidnightEditor.exe`. If the build fails with **PermissionError** (e.g. writing `struct.pyc`), close any running MidnightEditor.exe, delete the `build` folder, then run `.\build_exe.bat` again.
+
+**Opening files by double-click (Windows):** Run MidnightEditor.exe, then use **File → Register for file types**. The app registers itself with Windows (no .reg file). Then go to **Settings → Apps → Default apps → Choose default apps by file type**, pick .txt (or another type), and select **Midnight Editor**. If registration fails or the app does not appear in the list, try **right‑click MidnightEditor.exe → Run as administrator**, then run **File → Register for file types** again. On Windows 11, custom/portable exes are not trusted by default; code‑signing the exe (e.g. with SignTool) reduces SmartScreen warnings and can help associations stick.
 
 ### Linux (Debian/Ubuntu/Mint) .deb
 
